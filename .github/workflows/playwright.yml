@@ -16,13 +16,16 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  UI_BASE_URL: https://www.saucedemo.com
+  API_BASE_URL: https://dummyjson.com
+
 jobs:
+  # Pull requests: fast smoke check on Chromium
   test:
+    if: github.event_name == 'pull_request'
     timeout-minutes: 30
     runs-on: ubuntu-latest
-    env:
-      UI_BASE_URL: https://www.saucedemo.com
-      API_BASE_URL: https://dummyjson.com
     steps:
       - uses: actions/checkout@v7
 
@@ -34,21 +37,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Chromium (pull requests)
-        if: github.event_name == 'pull_request'
+      - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Install all browsers (main, nightly, manual)
-        if: github.event_name != 'pull_request'
-        run: npx playwright install --with-deps
-
-      - name: Run smoke tests (pull requests)
-        if: github.event_name == 'pull_request'
+      - name: Run smoke tests
         run: npx playwright test --grep @smoke --project=chromium --project=api
-
-      - name: Run full regression suite (main, nightly, manual)
-        if: github.event_name != 'pull_request'
-        run: npx playwright test
 
       - name: Upload HTML report
         uses: actions/upload-artifact@v7
@@ -58,6 +51,80 @@ jobs:
           path: playwright-report/
           retention-days: 30
 
+  # Main, nightly, manual: full cross-browser suite split into 3 shards
+  regression:
+    if: github.event_name != 'pull_request'
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shardIndex: [1, 2, 3]
+        shardTotal: [3]
+    env:
+      PW_BLOB: '1'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install all browsers
+        run: npx playwright install --with-deps
+
+      - name: Run shard ${{ matrix.shardIndex }} of ${{ matrix.shardTotal }}
+        run: npx playwright test --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
+
+      - name: Upload blob report
+        uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: blob-report-${{ matrix.shardIndex }}
+          path: blob-report/
+          retention-days: 1
+
+  # Combine the shard results into one HTML report
+  merge-reports:
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    needs: regression
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download blob reports
+        uses: actions/download-artifact@v8
+        with:
+          path: all-blob-reports
+          pattern: blob-report-*
+          merge-multiple: true
+
+      - name: Merge into one HTML report
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+        run: npx playwright merge-reports --reporter html ./all-blob-reports
+
+      - name: Upload merged HTML report
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 30
+
+  # Full suite inside the Docker image (unchanged)
   docker:
     if: github.event_name != 'pull_request'
     timeout-minutes: 30
