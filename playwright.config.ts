@@ -1,6 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 import { env } from './config/env';
 
+// In sharded CI runs (PW_BLOB=1) each shard writes a blob report that is merged later.
+// Everywhere else (local, PRs, Docker) a normal HTML report is produced.
+const useBlobReporter = !!process.env.PW_BLOB;
+
 export default defineConfig({
   testDir: './tests',
 
@@ -12,10 +16,9 @@ export default defineConfig({
 
   workers: process.env.CI ? 1 : undefined,
 
-  reporter: [
-    ['list'],
-    ['html', { open: 'never' }]
-  ],
+  reporter: useBlobReporter
+    ? [['list'], ['blob']]
+    : [['list'], ['html', { open: 'never' }]],
 
   outputDir: './test-results',
 
