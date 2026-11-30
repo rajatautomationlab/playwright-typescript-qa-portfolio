@@ -1,4 +1,3 @@
-
 import { defineConfig, devices } from '@playwright/test';
 import { env } from './config/env';
 
@@ -27,17 +26,43 @@ export default defineConfig({
 
     screenshot: 'only-on-failure',
 
-    video: 'retain-on-failure',
-
-    ...devices['Desktop Chrome']
+    video: 'retain-on-failure'
   },
 
   projects: [
+    // API tests need no browser, so they run once in their own project
+    {
+      name: 'api',
+      testDir: './tests/api'
+    },
+
+    // Desktop browsers
     {
       name: 'chromium',
-      use: {
-        ...devices['Desktop Chrome']
-      }
+      testDir: './tests/ui',
+      use: { ...devices['Desktop Chrome'] }
+    },
+    {
+      name: 'firefox',
+      testDir: './tests/ui',
+      use: { ...devices['Desktop Firefox'] }
+    },
+    {
+      name: 'webkit',
+      testDir: './tests/ui',
+      use: { ...devices['Desktop Safari'] }
+    },
+
+    // Mobile viewports (emulation)
+    {
+      name: 'mobile-chrome',
+      testDir: './tests/ui',
+      use: { ...devices['Pixel 7'] }
+    },
+    {
+      name: 'mobile-safari',
+      testDir: './tests/ui',
+      use: { ...devices['iPhone 14'] }
     }
   ]
 });
