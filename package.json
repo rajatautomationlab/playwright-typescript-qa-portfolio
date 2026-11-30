@@ -6,14 +6,18 @@
     "test": "playwright test",
     "test:ui": "playwright test tests/ui",
     "test:api": "playwright test tests/api",
-    "test:smoke": "playwright test --grep @smoke",
+    "test:smoke": "playwright test --grep @smoke --project=chromium --project=api",
     "test:regression": "playwright test --grep @regression",
+    "test:firefox": "playwright test --project=firefox",
+    "test:webkit": "playwright test --project=webkit",
+    "test:mobile": "playwright test --project=mobile-chrome --project=mobile-safari",
+    "test:cross-browser": "playwright test --project=chromium --project=firefox --project=webkit",
     "test:headed": "playwright test --headed",
     "test:debug": "playwright test --debug",
     "report": "playwright show-report",
     "docker:build": "docker compose build",
     "docker:test": "docker compose run --rm playwright",
-    "docker:smoke": "docker compose run --rm playwright npx playwright test --grep @smoke"
+    "docker:smoke": "docker compose run --rm playwright npx playwright test --grep @smoke --project=chromium --project=api"
   },
   "keywords": [
     "playwright",
